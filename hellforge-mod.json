@@ -4,8 +4,8 @@
   "name": "SEAF Artillery Custom",
   "version": "1.0.0",
   "description": "Boosts SEAF Artillery in standard missions, chooses shell types, and gathers shells on the loading-side deck of supported layouts.",
-  "gameplay": true,
-  "coop": "shared",
+  "gameplay": false,
+  "coop": "per-player",
   "code": {
     "sdk": 20,
     "game": "25480438",

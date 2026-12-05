@@ -24,7 +24,7 @@ if (!(Test-Path -LiteralPath $ZigPath -PathType Leaf)) { throw "Zig not found at
 $manifestPath = Join-Path $PSScriptRoot 'hellforge-mod.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($manifest.format -ne 1 -or $manifest.id -cne 'local.seaf-artillery-custom' -or
-    $manifest.version -cne '1.0.0' -or $manifest.gameplay -ne $true -or $manifest.coop -cne 'shared' -or
+    $manifest.version -cne '1.0.0' -or $manifest.gameplay -ne $false -or $manifest.coop -cne 'per-player' -or
     $manifest.code.sdk -ne 20 -or $manifest.code.game -cne '25480438' -or !$manifest.code.prebuilt -or
     $manifest.code.dll -cne 'seaf_artillery_custom.dll') {
     throw 'Unexpected SEAF Artillery Custom manifest identity or compatibility fields.'

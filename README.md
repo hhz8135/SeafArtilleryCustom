@@ -8,7 +8,7 @@ A native C11 **HellForge** mod for *Helldivers 2* that guarantees SEAF Artillery
 > - HellForge `0.5.0-beta`（Engine `0.1.58` / `2436b974`）
 > - Native SDK `20`
 > - Game Build `25480438`
-> - Co-op mode: `shared`
+> - Co-op mode: `per-player` (`gameplay: false` — non-gameplay / client-only group; friends do not need to install)
 
 ---
 
