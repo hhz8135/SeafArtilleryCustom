@@ -37,17 +37,15 @@ _Static_assert(INFO_POS == 0x38, "SpawnInfo translation offset");
 typedef struct {
     uint32_t entity;
     unsigned slot;
+    uint64_t unit;
     float pose[SEAF_MAT_FLOATS];
     bool has_pose;
-    bool has_loading_floor;
 } Rack;
 
 typedef struct {
     void *manager;
     Rack racks[RACK_LIMIT];
     unsigned rack_count;
-    float objectives[RACK_LIMIT][3];
-    unsigned objective_count;
     unsigned early_slots;
     unsigned logged;
     unsigned shell_logs;
@@ -78,7 +76,7 @@ enum {
     LOG_NO_POSE = 1u << 3, LOG_NO_LOADER = 1u << 4, LOG_GEOMETRY = 1u << 5,
     LOG_ASSET = 1u << 6, LOG_UNCONFIRMED = 1u << 7, LOG_SLOT = 1u << 8,
     LOG_RACK_LIMIT = 1u << 9, LOG_NON_AUTHORITY = 1u << 10, LOG_READONLY_INFO = 1u << 11,
-    LOG_UNKNOWN_FLOOR = 1u << 12
+    LOG_LOADER_MODEL = 1u << 12
 };
 
 static bool first_log(unsigned flag)
@@ -181,23 +179,6 @@ static float distance_xy_squared(const float a[3], const float b[3])
 {
     const float dx = a[0] - b[0], dy = a[1] - b[1];
     return dx * dx + dy * dy;
-}
-
-static void remember_objective(const float pos[3])
-{
-    if (mission.objective_count >= RACK_LIMIT) return;
-    for (unsigned i = 0; i < mission.objective_count; ++i)
-        if (distance_xy_squared(mission.objectives[i], pos) < 0.01f &&
-            fabsf(mission.objectives[i][2] - pos[2]) < 0.10f) return;
-    memcpy(mission.objectives[mission.objective_count++], pos, sizeof mission.objectives[0]);
-}
-
-static bool has_loading_floor(const float loader[SEAF_MAT_FLOATS])
-{
-    unsigned matched = 0;
-    for (unsigned i = 0; i < mission.objective_count; ++i)
-        if (seaf_has_loading_floor(loader, mission.objectives[i])) ++matched;
-    return matched == 1;
 }
 
 static Rack *remember_rack(uint32_t entity)
@@ -305,22 +286,16 @@ static uint64_t spawn_entity(void *manager, uint32_t entity, uint64_t resource, 
     if (mission.manager != manager) mission = (Mission){.manager = manager};
     if (original == SEAF_TYPE_COUNT) {
         Rack *parent = active_rack;
-        uint64_t loader_unit = 0;
         if (resource == LOADER) {
             Rack *rack = remember_rack(entity);
-            float pose[SEAF_MAT_FLOATS];
             if (rack) {
-                rack->has_pose = read_spawn_pose(info, pose);
-                loader_unit = resource_unit(LOADER);
-                rack->has_loading_floor = rack->has_pose && loader_unit == LOADER_UNIT &&
-                                          has_loading_floor(pose);
-                if (rack->has_pose) memcpy(rack->pose, pose, sizeof rack->pose);
+                /* The stock model uses the same loading-side points in all eight verified layouts.
+                 * The objective marker can arrive after the nested shell spawns. */
+                rack->has_pose = read_spawn_pose(info, rack->pose);
+                rack->unit = resource_unit(LOADER);
             }
             /* The engine can spawn the shells before this call returns. */
             active_rack = rack;
-        } else if (resource == HF_ENTITY_SEAF_ARTILLERY) {
-            float pose[SEAF_MAT_FLOATS];
-            if (read_spawn_pose(info, pose)) remember_objective(pose + SEAF_POSITION);
         }
         const uint64_t result = spawn_next(manager, entity, resource, info, s5, s6);
         active_rack = parent;
@@ -331,10 +306,10 @@ static uint64_t spawn_entity(void *manager, uint32_t entity, uint64_t resource, 
                 if (rack && rack->has_pose) {
                     const float *p = rack->pose;
                     hf->log(mod, "stage=loader entity=%" PRIu32 " unit=%016" PRIx64
-                            " pos=%.3f,%.3f,%.3f x=%.3f,%.3f,%.3f y=%.3f,%.3f,%.3f z=%.3f,%.3f,%.3f loading_floor=%u",
-                            entity, loader_unit, (double)p[12], (double)p[13], (double)p[14],
+                            " pos=%.3f,%.3f,%.3f x=%.3f,%.3f,%.3f y=%.3f,%.3f,%.3f z=%.3f,%.3f,%.3f supported_model=%u",
+                            entity, rack->unit, (double)p[12], (double)p[13], (double)p[14],
                             (double)p[0], (double)p[1], (double)p[2], (double)p[4], (double)p[5],
-                            (double)p[6], (double)p[8], (double)p[9], (double)p[10], (unsigned)rack->has_loading_floor);
+                            (double)p[6], (double)p[8], (double)p[9], (double)p[10], (unsigned)(rack->unit == LOADER_UNIT));
                 } else {
                     hf->log(mod, "stage=loader entity=%" PRIu32 " early_slots=%u", entity, mission.early_slots);
                 }
@@ -382,7 +357,8 @@ static uint64_t spawn_entity(void *manager, uint32_t entity, uint64_t resource, 
         }
     }
 
-    const bool planned = has_pose && rack && rack->has_loading_floor &&
+    const bool has_loader_pose = rack && rack->has_pose;
+    const bool planned = has_pose && has_loader_pose && rack->unit == LOADER_UNIT &&
                          seaf_gather_position(&config, rack->pose, original_pose, slot, move.target);
     float saved[3];
     uint8_t *info_pos = NULL;
@@ -398,13 +374,12 @@ static uint64_t spawn_entity(void *manager, uint32_t entity, uint64_t resource, 
             hf->log(mod, "stage=position_fallback reason=spawn_info_readonly");
         }
     } else if (config.gather) {
-        const bool has_loader_pose = rack && rack->has_pose;
         const unsigned flag = !has_pose ? LOG_NO_POSE : !has_loader_pose ? LOG_NO_LOADER :
-                              !rack->has_loading_floor ? LOG_UNKNOWN_FLOOR : LOG_GEOMETRY;
+                              rack->unit != LOADER_UNIT ? LOG_LOADER_MODEL : LOG_GEOMETRY;
         if (first_log(flag))
             hf->log(mod, "stage=position_fallback reason=%s", flag == LOG_NO_POSE ? "invalid_spawn_pose" :
                     flag == LOG_NO_LOADER ? "loader_unavailable_or_ambiguous" :
-                    flag == LOG_UNKNOWN_FLOOR ? "unrecognized_loading_floor" : "unsafe_point_or_full_layout");
+                    flag == LOG_LOADER_MODEL ? "unsupported_loader_model" : "unsafe_point_or_full_layout");
     }
 
     const uint64_t result = spawn_next(manager, entity, seaf_shells[selected].resource, info, s5, s6);

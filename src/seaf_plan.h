@@ -41,8 +41,6 @@ bool seaf_parse_ini(SeafConfig *config, const char *text, size_t len);
 SeafType seaf_type_for_resource(uint64_t resource);
 SeafType seaf_type_for_slot(const SeafConfig *config, unsigned slot, SeafType original);
 bool seaf_valid_pose(const float pose[SEAF_MAT_FLOATS]);
-/* Recognizes authored pillbox layouts from the loader-to-generator transform. */
-bool seaf_has_loading_floor(const float loader[SEAF_MAT_FLOATS], const float objective[3]);
 /* Leaves out untouched on failure. Coordinates are in metres, with world Z up. */
 bool seaf_gather_position(const SeafConfig *config, const float loader[SEAF_MAT_FLOATS],
                           const float original[SEAF_MAT_FLOATS], unsigned slot, float out[3]);

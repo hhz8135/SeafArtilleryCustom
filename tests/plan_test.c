@@ -129,40 +129,12 @@ static void verify_gather(void)
     assert(memcmp(out, untouched, sizeof untouched) == 0);
 }
 
-static void verify_loading_floors(void)
-{
-    const float marker[3] = {24.3468f, -5.1974f, 4.6f};
-    const float terminal[3] = {23.8804f, -7.1607f, 4.5876f};
-    const float gun[3] = {12.0f, -5.0f, 6.2097f};
-    assert(seaf_has_loading_floor(pose, marker));
-    assert(!seaf_has_loading_floor(pose, terminal));
-    assert(!seaf_has_loading_floor(pose, gun));
-    assert(!seaf_has_loading_floor(pose, NULL));
-
-    /* SpawnInfo log pairs from cf001b, 91edb5 and ed8e3b.
-     * Rebuild their unit horizontal bases from the rounded logged Y vectors. */
-    const float cases[][8] = {
-        {-72.65f, -308.54f, 7.56f, 0.45f, 0.89f, -61.70f, -314.24f, 8.16f},
-        {221.29f, -84.57f, 14.74f, -0.93f, 0.36f, 195.24f, -89.17f, 12.69f},
-        {127.81f, 58.46f, 9.85f, -0.73f, -0.68f, 120.42f, 33.06f, 7.80f},
-    };
-    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i) {
-        const float *sample = cases[i];
-        const float len = hypotf(sample[3], sample[4]);
-        const float yx = sample[3] / len, yy = sample[4] / len;
-        const float loader[] = {yy, -yx, 0, 0, yx, yy, 0, 0, 0, 0, 1, 0,
-                                sample[0], sample[1], sample[2], 1};
-        assert(seaf_has_loading_floor(loader, sample + 5));
-    }
-}
-
 int main(int argc, char **argv)
 {
     assert(argc == 2);
     verify_ini(argv[1]);
     verify_plan();
     verify_gather();
-    verify_loading_floors();
     puts("SEAF INI, slot plan and placement checks passed");
     return 0;
 }

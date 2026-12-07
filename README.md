@@ -21,8 +21,8 @@ A native C11 **HellForge** mod for *Helldivers 2* that guarantees SEAF Artillery
    - **All mode (`mode = all`, default)**: Replaces all SEAF Artillery shells with a single type (default: `mini_nuke`).
    - **Custom mode (`mode = custom`)**: Assigns exact deterministic counts across all 6 shell types (`mini_nuke`, `hy_exp`, `exp`, `napalm`, `emp`, `smoke`).
 3. **Loading-Side Floor Gathering（装填口侧地板集中生成）**
-   - Uses verified `seaf_drop_off` (`9A61CD939A7E0256`) breech node geometry (`+X/+Y` 45° loading floor) across recognized pillbox layouts to place all 7 shells cleanly on the loading-side floor (`>= 1.43m` shell spacing, `>= 0.73m` clearance from walls/pillar).
-   - Unknown layouts or invalid poses safely fall back to vanilla shell positions.
+   - Uses the stock `seaf_drop_off` model (`9A61CD939A7E0256`) and its `+X/+Y` loading side to place all 7 shells. The objective marker can spawn before or after the loader and shells.
+   - An unknown loader model, an unavailable loader pose, or unsafe placement keeps the vanilla shell position.
 
 ---
 
@@ -84,6 +84,7 @@ gather_height_offset = 0.30
 
 - **Shell Replacement & Relocation**: Hooks `SpawnEntity` via SDK 20. For authoritative (solo/host) spawns of the 6 stock shell entities, verifies target unit residency via `component_record("UnitComponentData")` + `CanGetResource`, replaces the entity resource ID, and temporarily patches the writable translation vector (`SpawnInfo + 0x38`) for the duration of `spawn_next` (restoring the caller's bytes immediately on return).
 - **Loading-Side Floor Geometry**: Derived from game build `25480438` `.unit`/`.level`/`.physics` archives (`seaf_drop_off` unit `9A61CD939A7E0256`, pillar radius `~3.50m`, 5 `attach_ammo_01..05` interaction nodes facing `(+0.707, +0.707)` in local `+X/+Y`). The 7 floor points `(4.0, 4.0)`, `(5.3, 4.6)`, `(4.1, 5.5)`, `(2.6, 6.1)`, `(2.7, 4.65)`, `(4.1, 2.15)`, `(5.2, 3.1)` were clearance-checked across 8 artillery layouts against surrounding meshes and the Havok floor hull.
+- **Spawn Order**: The loader pose and model are captured before the native loader call can spawn its shells. A later shell outside that call can use the nearest unambiguous loader. The objective and terminal markers serve as diagnostics. Placement clearance was checked for the eight stock layouts above. Custom surroundings that reuse the stock model are outside that clearance check.
 - **MissionDef Guarantee**: `always_artillery.c` validates `game.dll` PE headers and 162-row `MissionDef` signature before boosting/inserting SEAF Artillery (`0x86CFEEDB`) via `write_u32_if`, and cleanly restores all modified slots on disable or `hellforge_mod_unload`.
 
 ---
@@ -98,3 +99,5 @@ $zip = '.\build\SeafArtilleryCustom-1.0.0.zip'
 & 'E:\Hellforge\HellForge\app\cli\HellForge.Cli.exe' mod-hash --mod $zip
 .\tests\verify-zip.ps1 -ZipPath $zip
 ```
+
+The ZIP verifier exercises the spawn hook against the eight layout fixtures, including the late objective marker from session `ac130358`. It checks all seven shell positions, restoration of the spawn request, and vanilla placement when the loader is missing, has an invalid pose, or uses an unknown model.

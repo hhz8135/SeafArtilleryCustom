@@ -2,7 +2,8 @@
 param(
     [string]$ZipPath = (Join-Path $PSScriptRoot '..\build\SeafArtilleryCustom-1.0.0.zip'),
     [string]$ZigPath = 'E:\Hellforge\HellForge\tools\zig\zig.exe',
-    [string]$PythonPath = 'python'
+    [string]$PythonPath = 'python',
+    [string]$HellForgePath = 'E:\Hellforge\HellForge'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -85,6 +86,16 @@ try {
     } finally {
         Pop-Location
     }
+
+    $sdk = Join-Path $HellForgePath 'app\sdk'
+    $spawnTest = Join-Path $stage 'spawn_test.exe'
+    $compile = @('cc', '-target', 'x86_64-windows-gnu', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
+        '-Wno-unused-parameter', '-I', $sdk, '-I', $source, (Join-Path $source 'seaf_plan.c'),
+        (Join-Path $source 'always_artillery.c'), (Join-Path $PSScriptRoot 'spawn_test.c'), '-o', $spawnTest)
+    & $ZigPath @compile
+    if ($LASTEXITCODE -ne 0) { throw "Building native spawn tests failed with exit code $LASTEXITCODE" }
+    & $spawnTest
+    if ($LASTEXITCODE -ne 0) { throw "Native spawn tests failed with exit code $LASTEXITCODE" }
     Write-Output "Verified final ZIP $zip"
 } finally {
     $env:ZIG_GLOBAL_CACHE_DIR = $oldGlobalCache

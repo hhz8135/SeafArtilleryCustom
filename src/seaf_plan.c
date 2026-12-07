@@ -176,33 +176,6 @@ static bool valid_floor_pose(const float pose[SEAF_MAT_FLOATS])
            fabsf(dot3(x, z)) <= 0.02f && fabsf(dot3(y, z)) <= 0.02f && dot3(up, z) >= 0.98f;
 }
 
-bool seaf_has_loading_floor(const float loader[SEAF_MAT_FLOATS], const float objective[3])
-{
-    /* Loader-local positions of the generator marker in the eight pillbox levels.
-     * e5bd18419eb35172 and 4876ac39e67b8cc6 share the same signature. */
-    static const float marker_offsets[][3] = {
-        { 12.3468f, -0.1974f,  0.6000f}, /* e5bd18419eb35172, 4876ac39e67b8cc6 */
-        {-13.5874f, 22.6965f, -2.0430f}, /* 47e0b9fc929636f3 */
-        { -5.2244f, 25.1831f, -2.7020f}, /* 477e0a2edc7a01d8 */
-        { -2.4188f, -0.0654f,  4.8920f}, /* 71f563b965aa8d13 */
-        {  1.5946f, 15.2250f,  0.4250f}, /* 468cab5ab6139321 */
-        { 19.9827f, 10.3729f,  0.2260f}, /* cb1e1e534c5604d5 */
-        {  8.9788f,  8.7103f, -3.4501f}, /* b581339527363faa */
-    };
-    if (!objective || !valid_floor_pose(loader)) return false;
-    const float delta[3] = {objective[0] - loader[SEAF_POSITION],
-                            objective[1] - loader[SEAF_POSITION + 1],
-                            objective[2] - loader[SEAF_POSITION + 2]};
-    const float local[3] = {dot3(delta, loader + SEAF_AXIS_X), dot3(delta, loader + SEAF_AXIS_Y),
-                            dot3(delta, loader + SEAF_AXIS_Z)};
-    for (unsigned i = 0; i < sizeof marker_offsets / sizeof *marker_offsets; ++i) {
-        const float *marker = marker_offsets[i];
-        const float dx = local[0] - marker[0], dy = local[1] - marker[1], dz = local[2] - marker[2];
-        if (dx * dx + dy * dy + dz * dz <= 0.60f * 0.60f) return true;
-    }
-    return false;
-}
-
 bool seaf_gather_position(const SeafConfig *config, const float loader[SEAF_MAT_FLOATS],
                           const float original[SEAF_MAT_FLOATS], unsigned slot, float out[3])
 {
